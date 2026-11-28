@@ -1,0 +1,768 @@
+{
+  "SW Escapement": {
+    "uid": "ES01",
+    "kind": "source",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Rig",
+        "type": "choice",
+        "options": [
+          "Mirror",
+          "Sierpinski",
+          "Koch",
+          "Dragon",
+          "Fern",
+          "Kaleidoscope",
+          "Seeded",
+          "Julia",
+          "Mandelbrot",
+          "Globe"
+        ],
+        "default": "Mirror",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Taps",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Seed",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4020000100135803
+      },
+      {
+        "name": "Symmetry",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Mirror Wedge",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "name": "Field Rate",
+        "type": "kept"
+      },
+      {
+        "name": "Zoom",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.20800000429153442
+      },
+      {
+        "name": "Rotate",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6990000009536743
+      },
+      {
+        "name": "Pan X",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Pan Y",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Sync",
+        "type": "kept"
+      },
+      {
+        "name": "Speed",
+        "type": "kept"
+      },
+      {
+        "name": "Focus",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.08500000089406967
+      },
+      {
+        "name": "Lens",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Vignette",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.07999999821186066
+      },
+      {
+        "name": "Drift",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.44999998807907104
+      },
+      {
+        "name": "Drift Rate",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5199999809265137
+      },
+      {
+        "name": "Gain",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6000000238418579
+      },
+      {
+        "name": "Pedestal",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Gamma",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Hue Rotate",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6579999923706055
+      },
+      {
+        "name": "Saturation",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.550000011920929
+      },
+      {
+        "name": "Clip",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7860000133514404
+      },
+      {
+        "name": "Noise",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Decay",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.05000000074505806
+      },
+      {
+        "name": "Inject",
+        "type": "choice",
+        "options": [
+          "None",
+          "Dot",
+          "Bars",
+          "Grid",
+          "Noise",
+          "Iterator",
+          "Clip"
+        ],
+        "default": "Grid",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        "default_value": 3.0
+      },
+      {
+        "name": "Inject Level",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.550000011920929
+      },
+      {
+        "name": "Inject Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7200000286102295
+      },
+      {
+        "name": "Inject X",
+        "type": "kept"
+      },
+      {
+        "name": "Inject Y",
+        "type": "kept"
+      },
+      {
+        "name": "Iterations",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5709999799728394
+      },
+      {
+        "name": "Julia X",
+        "type": "kept"
+      },
+      {
+        "name": "Julia Y",
+        "type": "kept"
+      },
+      {
+        "name": "Escape Zoom",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Escape X",
+        "type": "kept"
+      },
+      {
+        "name": "Escape Y",
+        "type": "kept"
+      },
+      {
+        "name": "Precision",
+        "type": "choice",
+        "options": [
+          "Single",
+          "Extended"
+        ],
+        "default": "Single",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Sphere",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Tilt",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6110000014305115
+      },
+      {
+        "name": "Spin",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6119999885559082
+      },
+      {
+        "name": "Light",
+        "type": "kept"
+      },
+      {
+        "name": "Palette",
+        "type": "choice",
+        "options": [
+          "Signal",
+          "Phosphor",
+          "Ice",
+          "Ember",
+          "Spectrum"
+        ],
+        "default": "Signal",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Palette Shift",
+        "type": "kept"
+      },
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Mask Mode",
+        "type": "kept"
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      },
+      {
+        "name": "Preset",
+        "type": "choice",
+        "options": [
+          "Custom",
+          "Mirror Tunnel",
+          "Sierpinski",
+          "Koch Snowflake",
+          "Dragon",
+          "Barnsley Fern",
+          "Kaleidoscope",
+          "Seeded Rig",
+          "Julia Drift",
+          "Mandelbrot Dive",
+          "Globe",
+          "Cell Structures",
+          "Galaxy"
+        ],
+        "default": "Custom",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0
+        ],
+        "default_value": 0.0
+      }
+    ]
+  },
+  "SW Escapement+": {
+    "uid": "ES02",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Rig",
+        "type": "choice",
+        "options": [
+          "Mirror",
+          "Sierpinski",
+          "Koch",
+          "Dragon",
+          "Fern",
+          "Kaleidoscope",
+          "Seeded",
+          "Julia",
+          "Mandelbrot",
+          "Globe"
+        ],
+        "default": "Mirror",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Taps",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Seed",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4020000100135803
+      },
+      {
+        "name": "Symmetry",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Mirror Wedge",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "name": "Field Rate",
+        "type": "kept"
+      },
+      {
+        "name": "Zoom",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.20800000429153442
+      },
+      {
+        "name": "Rotate",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6990000009536743
+      },
+      {
+        "name": "Pan X",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Pan Y",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Sync",
+        "type": "kept"
+      },
+      {
+        "name": "Speed",
+        "type": "kept"
+      },
+      {
+        "name": "Focus",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.08500000089406967
+      },
+      {
+        "name": "Lens",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Vignette",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.07999999821186066
+      },
+      {
+        "name": "Drift",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.44999998807907104
+      },
+      {
+        "name": "Drift Rate",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5199999809265137
+      },
+      {
+        "name": "Gain",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6000000238418579
+      },
+      {
+        "name": "Pedestal",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Gamma",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Hue Rotate",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6579999923706055
+      },
+      {
+        "name": "Saturation",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.550000011920929
+      },
+      {
+        "name": "Clip",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7860000133514404
+      },
+      {
+        "name": "Noise",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Decay",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.05000000074505806
+      },
+      {
+        "name": "Inject",
+        "type": "choice",
+        "options": [
+          "None",
+          "Dot",
+          "Bars",
+          "Grid",
+          "Noise",
+          "Iterator",
+          "Clip"
+        ],
+        "default": "Grid",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        "default_value": 3.0
+      },
+      {
+        "name": "Inject Level",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.550000011920929
+      },
+      {
+        "name": "Inject Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7200000286102295
+      },
+      {
+        "name": "Inject X",
+        "type": "kept"
+      },
+      {
+        "name": "Inject Y",
+        "type": "kept"
+      },
+      {
+        "name": "Iterations",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5709999799728394
+      },
+      {
+        "name": "Julia X",
+        "type": "kept"
+      },
+      {
+        "name": "Julia Y",
+        "type": "kept"
+      },
+      {
+        "name": "Escape Zoom",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Escape X",
+        "type": "kept"
+      },
+      {
+        "name": "Escape Y",
+        "type": "kept"
+      },
+      {
+        "name": "Precision",
+        "type": "choice",
+        "options": [
+          "Single",
+          "Extended"
+        ],
+        "default": "Single",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Sphere",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Tilt",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6110000014305115
+      },
+      {
+        "name": "Spin",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6119999885559082
+      },
+      {
+        "name": "Light",
+        "type": "kept"
+      },
+      {
+        "name": "Palette",
+        "type": "choice",
+        "options": [
+          "Signal",
+          "Phosphor",
+          "Ice",
+          "Ember",
+          "Spectrum"
+        ],
+        "default": "Signal",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Palette Shift",
+        "type": "kept"
+      },
+      {
+        "name": "Loop Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Mask Mode",
+        "type": "kept"
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      },
+      {
+        "name": "Preset",
+        "type": "choice",
+        "options": [
+          "Custom",
+          "Mirror Tunnel",
+          "Sierpinski",
+          "Koch Snowflake",
+          "Dragon",
+          "Barnsley Fern",
+          "Kaleidoscope",
+          "Seeded Rig",
+          "Julia Drift",
+          "Mandelbrot Dive",
+          "Globe",
+          "Cell Structures",
+          "Galaxy"
+        ],
+        "default": "Custom",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0
+        ],
+        "default_value": 0.0
+      }
+    ]
+  }
+}

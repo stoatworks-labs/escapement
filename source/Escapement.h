@@ -65,12 +65,14 @@ public:
 
 	/// Render one frame at `width` x `height`, leaving the result in `hostFBO`.
 	///
-	/// `hostFBO` is passed rather than read back with `glGetIntegerv` because
-	/// FFGL already hands it over and the read-back is a pipeline stall. It is
-	/// also the one thing the loop passes have to be able to put back: the store
-	/// binds its own framebuffer several times per frame, and a plugin that
-	/// leaves somebody else's binding changed corrupts the NEXT plugin in the
-	/// chain, which is a bug that gets reported against the wrong effect.
+	/// `hostFBO` is the framebuffer the display pass draws into, as FFGL hands
+	/// it over. The store binds its own framebuffer several times per frame,
+	/// and a plugin that leaves somebody else's binding changed corrupts the
+	/// NEXT plugin in the chain, which is a bug that gets reported against the
+	/// wrong effect -- so the host's bindings, blend switch, viewport and clear
+	/// colour are read once on the way in (HostState, in Escapement.cpp) and
+	/// put back on the way out. One burst of queries per frame: a threaded
+	/// driver pays its sync once for the lot.
 	///
 	/// Exposed for the offline harness, which drives this class rather than a
 	/// copy of it.

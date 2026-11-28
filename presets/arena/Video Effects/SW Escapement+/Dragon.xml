@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Dragon" uniqueId="ES02" className="SW Escapement+">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Escapement+" type="DryWetEffect" uniqueTypeId="ES02" uniqueId="1977202166552" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Escapement+" type="FFGLEffect" uniqueTypeId="ES02" uniqueId="2547249586893" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamChoice name="Rig" T="FLOAT" default="0" value="3" storeChoices="0"/>
+        <ParamRange name="Symmetry" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <Param name="Mirror Wedge" T="BOOL" default="0" value="0"/>
+        <ParamRange name="Zoom" T="DOUBLE" default="0.20800000429153442" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Rotate" T="DOUBLE" default="0.6990000009536743" value="0.699">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Pan X" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Pan Y" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Focus" T="DOUBLE" default="0.08500000089406967" value="0.091">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Lens" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Vignette" T="DOUBLE" default="0.07999999821186066" value="0.12">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Drift" T="DOUBLE" default="0.44999998807907104" value="0.95">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Drift Rate" T="DOUBLE" default="0.5199999809265137" value="0.435">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Gain" T="DOUBLE" default="0.6000000238418579" value="0.68">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Pedestal" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Gamma" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Hue Rotate" T="DOUBLE" default="0.6579999923706055" value="0.64">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Saturation" T="DOUBLE" default="0.550000011920929" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Clip" T="DOUBLE" default="0.7860000133514404" value="0.857">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Noise" T="DOUBLE" default="0" value="0.1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Decay" T="DOUBLE" default="0.05000000074505806" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Inject" T="FLOAT" default="3" value="4" storeChoices="0"/>
+        <ParamRange name="Inject Level" T="DOUBLE" default="0.550000011920929" value="0.26">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Inject Size" T="DOUBLE" default="0.7200000286102295" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sphere" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Tilt" T="DOUBLE" default="0.6110000014305115" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Spin" T="DOUBLE" default="0.6119999885559082" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Palette" T="FLOAT" default="0" value="2" storeChoices="0"/>
+        <ParamChoice name="Preset" T="FLOAT" default="0" value="4" storeChoices="0"/>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="ES02"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

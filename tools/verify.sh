@@ -45,10 +45,13 @@ out = pathlib.Path( sys.argv[ 1 ] )
 
 FILES = [ "source/Shaders.cpp" ]
 
-# The effect build, which Escapement.cpp splices into two of the three passes.
+# The effect build, which Escapement.cpp splices into two of the three passes,
+# and the FFGL source's straight-alpha display pass. The undefined build of the
+# display shader is the browser demo's.
 VARIANTS = {
 	"kLoopFragmentShader":    [ ( "effect", "#define ESCAPEMENT_EFFECT 1\n" ) ],
-	"kDisplayFragmentShader": [ ( "effect", "#define ESCAPEMENT_EFFECT 1\n" ) ],
+	"kDisplayFragmentShader": [ ( "effect", "#define ESCAPEMENT_EFFECT 1\n" ),
+	                            ( "straight", "#define ESCAPEMENT_STRAIGHT_ALPHA 1\n" ) ],
 }
 
 pattern = re.compile( r'const char\* const (\w+)\s*=\s*R"\((.*?)\)";', re.S )
@@ -135,6 +138,27 @@ step "harness"
 "$BUILD/esctest" --all
 
 #---------------------------------------------------------------------------
+# A host can draw one instant more than once -- Resolume does, for the preview,
+# the output and a thumbnail -- and the rig advances by ELAPSED host time, so a
+# repeat has nothing behind it and must run no fields. --repeat hands the clock
+# to the plugin (the harness checks otherwise pin the field count, which would
+# hide this) and draws every instant N times. Once and three times must agree
+# byte for byte, for a rig with the bank, the Globe's spin, and the effect.
+#---------------------------------------------------------------------------
+step "repeat-safe"
+repeat_dir="$( mktemp -d )"
+for args in "" "--preset 8" "--preset 10" "--effect --set Inject=6"; do
+	# shellcheck disable=SC2086 # the options are meant to split
+	"$BUILD/esctest" --out "$repeat_dir/once.png" --repeat 1 $args >/dev/null
+	# shellcheck disable=SC2086
+	"$BUILD/esctest" --out "$repeat_dir/thrice.png" --repeat 3 $args >/dev/null
+	cmp -s "$repeat_dir/once.png" "$repeat_dir/thrice.png" \
+		|| { rm -rf "$repeat_dir"; fail "drawing each instant 3 times changed the picture (${args:-defaults})"; }
+	printf '   %-26s once == thrice\n' "${args:-defaults}"
+done
+rm -rf "$repeat_dir"
+
+#---------------------------------------------------------------------------
 # The demo's GLSL is the plugin's GLSL.
 #
 # plugin.js cannot include a C++ file, so the two copies are two files that
@@ -158,5 +182,24 @@ python3 demo/tools/check_presets.py
 
 step "no dead controls"
 python3 tools/sweep.py --build "$( basename "$BUILD" )"
+
+# ---------------------------------------------------------------------------
+# Resolume's own preset menu.
+#
+# presets/arena.json is generated from source/Presets.h by
+# tools/arena_presets_table.py, and the XML CMake compiles in is built from presets/arena.json by
+# stoatworks-backend/resolume-presets. Both must be current. The kit lives outside
+# this repo, so a machine without the backend checkout skips that half.
+# ---------------------------------------------------------------------------
+step "Arena presets: Resolume's own menu matches the Preset control"
+python3 tools/arena_presets_table.py --check
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	echo "   skipped: no kit at $KIT -- presets/arena/**.xml is UNCHECKED"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	echo "   presets/arena/**.xml agrees with presets/arena.json"
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 printf '\n\033[32mall checks passed\033[0m\n'

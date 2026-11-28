@@ -1,0 +1,84 @@
+{
+  "both": [
+    {
+      "name": "Deep Julia",
+      "params": {
+        "Rig": "Julia",
+        "Symmetry": 0.0,
+        "Mirror Wedge": false,
+        "Zoom": 0.5,
+        "Rotate": 0.5,
+        "Pan X": 0.5,
+        "Pan Y": 0.5,
+        "Focus": 0.0,
+        "Lens": 0.5,
+        "Vignette": 0.1,
+        "Gain": 0.0,
+        "Pedestal": 0.5,
+        "Gamma": 0.5,
+        "Hue Rotate": 0.6,
+        "Saturation": 0.5,
+        "Clip": 1.0,
+        "Noise": 0.0,
+        "Decay": 0.3,
+        "Inject": "Iterator",
+        "Inject Level": 0.869,
+        "Inject Size": 1.0,
+        "Palette": "Spectrum",
+        "Sphere": 0.0,
+        "Tilt": 0.5,
+        "Spin": 0.5,
+        "Iterations": 0.75,
+        "Escape Zoom": 0.2,
+        "Precision": "Single",
+        "Drift": 0.6,
+        "Drift Rate": 0.523
+      },
+      "leave": [
+        "Taps",
+        "Seed"
+      ]
+    }
+  ],
+  "SW Escapement+": [
+    {
+      "name": "Clip Kaleidoscope",
+      "params": {
+        "Rig": "Kaleidoscope",
+        "Taps": 0.6,
+        "Symmetry": 0.0,
+        "Mirror Wedge": false,
+        "Zoom": 0.329,
+        "Rotate": 0.64,
+        "Pan X": 0.5,
+        "Pan Y": 0.5,
+        "Focus": 0.148,
+        "Lens": 0.5,
+        "Vignette": 0.3,
+        "Gain": 0.625,
+        "Pedestal": 0.5,
+        "Gamma": 0.5,
+        "Hue Rotate": 0.68,
+        "Saturation": 0.6,
+        "Clip": 0.786,
+        "Noise": 0.02,
+        "Decay": 0.153,
+        "Inject": "Clip",
+        "Inject Level": 0.7,
+        "Inject Size": 0.6,
+        "Palette": "Signal",
+        "Sphere": 0.0,
+        "Tilt": 0.5,
+        "Spin": 0.5,
+        "Drift": 0.45,
+        "Drift Rate": 0.523
+      },
+      "leave": [
+        "Seed",
+        "Iterations",
+        "Escape Zoom",
+        "Precision"
+      ]
+    }
+  ]
+}

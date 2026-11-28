@@ -800,7 +800,21 @@ void main()
 	}
 
 	fragColor = mix( clipColour, result, Blend );
+#elif defined( ESCAPEMENT_STRAIGHT_ALPHA )
+	// The FFGL source build. Resolume reads a SOURCE's pixels as straight
+	// colour (an effect's, above, are premultiplied), so the alpha goes out
+	// beside the colour rather than multiplied into it. Premultiplied, as up to
+	// 0.1.8, Opacity and the Globe's limb applied their alpha twice: white at
+	// Opacity 0.5 reached the composition at 64/255 instead of 128, and the
+	// ball's antialiased edge was a dark ring.
+	//
+	// c is the signal before any coverage was applied, so it already IS the
+	// unpremultiplied colour. Dividing c * a back by a would only lose bits at
+	// small alpha and leave 0 / 0 outside the ball.
+	fragColor = vec4( c, a );
 #else
+	// Anything that composites premultiplied: the browser demo's canvas, which
+	// never defines ESCAPEMENT_STRAIGHT_ALPHA.
 	fragColor = vec4( c * a, a );
 #endif
 }

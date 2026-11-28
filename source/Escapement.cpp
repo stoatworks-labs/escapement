@@ -1,4 +1,5 @@
 #include "Escapement.h"
+#include "ArenaPresets.h"
 
 #include <algorithm>
 #include <chrono>
@@ -42,6 +43,116 @@ std::string WithDefines( const char* shader, const char* defines )
 }
 
 const char* const kEffectDefine = "#define ESCAPEMENT_EFFECT 1\n";
+
+/// The source's display pass only. Resolume reads a source's output as
+/// straight colour; the browser demo runs the same shader without this define
+/// and gets the premultiplied output its canvas wants. See the end of
+/// kDisplayFragmentShader.
+const char* const kStraightAlphaDefine = "#define ESCAPEMENT_STRAIGHT_ALPHA 1\n";
+
+/// Texture units Render binds: 0 the store, 1 the bank or the clip, 2 the clip.
+constexpr GLint kUnitsUsed = 3;
+
+/**
+    The host's GL state, taken when Render starts and put back when it ends.
+
+    A plugin shares the host's context, and anything it leaves changed is
+    changed for whatever the host draws next. Up to 0.1.8 Render left blending
+    switched ON with ONE / ONE_MINUS_SRC_ALPHA whatever the host had, the clip
+    or the iterator bank bound on units 1 and 2, the active unit forced to 0,
+    and -- on a resize -- a clear colour of its own.
+
+    FFGL says a host hands over its context in a default state and wants it
+    back that way, so on a conforming host "as found" and "default" are the
+    same thing. Putting back what was there rather than writing the defaults
+    is the version that is also right on a host that is not conforming.
+
+    Blend function and equation are not here because nothing in Render
+    touches them any more: blending is switched off for every pass, the final
+    one included, since the display pass writes the whole frame rather than
+    layering it over whatever the host's FBO held.
+*/
+class HostState
+{
+public:
+	HostState()
+	{
+		blend = glIsEnabled( GL_BLEND );
+
+		glGetIntegerv( GL_ACTIVE_TEXTURE, &activeUnit );
+		for( GLint i = 0; i < kUnitsUsed; ++i )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + i ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &units[ i ] );
+		}
+
+		// The store allocates on whatever unit is active when Render begins,
+		// which is the host's. If that is one Render does not otherwise use,
+		// its binding has to be kept too.
+		if( ExtraUnit() )
+		{
+			glActiveTexture( static_cast< GLenum >( activeUnit ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &extraUnit );
+		}
+
+		glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &vertexArray );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &drawFBO );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &readFBO );
+		glGetIntegerv( GL_VIEWPORT, viewport );
+		glGetFloatv( GL_COLOR_CLEAR_VALUE, clearColour );
+
+		// Every pass is a plain write. The loop passes always were; the
+		// display pass is now one too.
+		if( blend )
+			glDisable( GL_BLEND );
+
+		// Everything Render binds from here on lands on a unit saved above.
+		glActiveTexture( GL_TEXTURE0 );
+	}
+
+	~HostState()
+	{
+		if( blend )
+			glEnable( GL_BLEND );
+
+		glUseProgram( static_cast< GLuint >( program ) );
+		glBindVertexArray( static_cast< GLuint >( vertexArray ) );
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, static_cast< GLuint >( drawFBO ) );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, static_cast< GLuint >( readFBO ) );
+		glViewport( viewport[ 0 ], viewport[ 1 ], viewport[ 2 ], viewport[ 3 ] );
+		glClearColor( clearColour[ 0 ], clearColour[ 1 ], clearColour[ 2 ], clearColour[ 3 ] );
+
+		if( ExtraUnit() )
+		{
+			glActiveTexture( static_cast< GLenum >( activeUnit ) );
+			glBindTexture( GL_TEXTURE_2D, static_cast< GLuint >( extraUnit ) );
+		}
+		for( GLint i = 0; i < kUnitsUsed; ++i )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + i ) );
+			glBindTexture( GL_TEXTURE_2D, static_cast< GLuint >( units[ i ] ) );
+		}
+		glActiveTexture( static_cast< GLenum >( activeUnit ) );
+	}
+
+	HostState( const HostState& )            = delete;
+	HostState& operator=( const HostState& ) = delete;
+
+private:
+	bool ExtraUnit() const { return activeUnit - static_cast< GLint >( GL_TEXTURE0 ) >= kUnitsUsed; }
+
+	GLboolean blend   = GL_FALSE;
+	GLint activeUnit  = GL_TEXTURE0;
+	GLint units[ kUnitsUsed ] = {};
+	GLint extraUnit   = 0;
+	GLint program     = 0;
+	GLint vertexArray = 0;
+	GLint drawFBO     = 0;
+	GLint readFBO     = 0;
+	GLint viewport[ 4 ]      = {};
+	GLfloat clearColour[ 4 ] = {};
+};
 
 /// Frames that must agree before the host's clock unit is settled.
 constexpr int kClockVotes = 4;
@@ -220,7 +331,16 @@ EscapementPlugin::EscapementPlugin( bool overInput ) :
 		SetParamElementInfo( PT_PALETTE, i, PaletteName( static_cast< Palette >( i ) ), static_cast< float >( i ) );
 
 	SetParamInfof( PT_PALETTE_SHIFT, "Palette Shift", FF_TYPE_STANDARD );
-	SetParamInfof( PT_OPACITY, "Opacity", FF_TYPE_STANDARD );
+	// Not "Opacity" in the effect. Arena gives every effect a dry/wet control
+	// of its own called Opacity, and it keys controls by NAME -- its REST API,
+	// Companion, OSC by name and saved presets -- so up to 0.1.8 the two
+	// collided and only one of them could be reached. What this one does in the
+	// effect is set how strongly the loop's picture lands on the clip (laid
+	// over it, or as the Reveal / Hide key), hence Loop Opacity. The source
+	// keeps "Opacity": a source gets no Opacity of Arena's, and renaming it
+	// would reset the control in every saved source composition. Same id, same
+	// order, in both builds. `esctest --names` refuses the collision.
+	SetParamInfof( PT_OPACITY, overInput ? "Loop Opacity" : "Opacity", FF_TYPE_STANDARD );
 
 	SetOptionParamInfo( PT_MASK_MODE, "Mask Mode", static_cast< int >( MaskMode::Count ), params[ PT_MASK_MODE ] );
 	for( unsigned int i = 0; i < static_cast< unsigned int >( MaskMode::Count ); ++i )
@@ -267,6 +387,11 @@ EscapementPlugin::EscapementPlugin( bool overInput ) :
 	}
 	for( unsigned int id = PT_ABOUT_TEXT; id < PT_COUNT; ++id )
 		SetParamGroup( id, "About" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	diag::init();
+	stoatworks::arena_presets::installBundled( &escapement::diag::info );
 }
 
 //---------------------------------------------------------------------------
@@ -277,7 +402,7 @@ bool EscapementPlugin::BuildShaders()
 	const char* defines = overInput ? kEffectDefine : "";
 
 	const std::string loopFragment    = WithDefines( kLoopFragmentShader, defines );
-	const std::string displayFragment = WithDefines( kDisplayFragmentShader, defines );
+	const std::string displayFragment = WithDefines( kDisplayFragmentShader, overInput ? kEffectDefine : kStraightAlphaDefine );
 
 	if( !iteratorShader.Compile( kFullscreenVertexShader, kIteratorFragmentShader ) )
 	{
@@ -805,7 +930,7 @@ void EscapementPlugin::RunIterator( const LoopParams& p, int width, int height )
 	iteratorShader.Set( "Scale", sHi, float( scale - double( sHi ) ) );
 	iteratorShader.Set( "Extended", p.precision == Precision::Extended ? 1 : 0 );
 
-	glDisable( GL_BLEND );
+	// Blending is already off: Render's HostState switched it off for every pass.
 	DrawQuad();
 }
 
@@ -899,7 +1024,7 @@ void EscapementPlugin::RunField( const LoopParams& p, const LoopState& state, in
 
 	loopShader.Set( "FieldIndex", fieldIndex );
 
-	glDisable( GL_BLEND );
+	// Blending is already off: Render's HostState switched it off for every pass.
 	DrawQuad();
 
 	store.Swap();
@@ -910,6 +1035,10 @@ void EscapementPlugin::Render( int width, int height, GLuint inputTexture, float
 {
 	if( !loopShader.IsReady() || !displayShader.IsReady() )
 		return;
+
+	// Before anything touches GL -- store.Ensure binds textures -- and undone
+	// on every way out, the early returns included.
+	const HostState hostState;
 
 	UpdateClock();
 
@@ -1053,14 +1182,15 @@ void EscapementPlugin::Render( int width, int height, GLuint inputTexture, float
 	displayShader.Set( "SpinPhase", float( spinPhase ) );
 	displayShader.Set( "Light", p.light );
 
-	glEnable( GL_BLEND );
-	glBlendEquation( GL_FUNC_ADD );
-	glBlendFunc( GL_ONE, GL_ONE_MINUS_SRC_ALPHA );
-
+	// Written, not blended. The display pass produces the whole frame -- the
+	// source's straight colour and alpha, or the effect's composite over the
+	// clip -- so nothing the host's FBO held beforehand belongs in it. Up to
+	// 0.1.8 this pass blended ONE / ONE_MINUS_SRC_ALPHA onto the host's FBO,
+	// so wherever the frame was not opaque (Opacity below 1, the space round
+	// the Globe) the FBO's old contents showed through, and blending was left
+	// switched on for the host afterwards. HostState has it off here and puts
+	// the host's own setting back, with the program and texture bindings.
 	DrawQuad();
-
-	glUseProgram( 0 );
-	glBindTexture( GL_TEXTURE_2D, 0 );
 }
 
 FFResult EscapementPlugin::ProcessOpenGL( ProcessOpenGLStruct* pGL )

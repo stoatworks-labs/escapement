@@ -67,7 +67,10 @@ BASE = ["Gain=0.60", "Inject=1", "Inject Level=0.7", "Vignette=0.1"]
 # not a coffee break.
 FIELDS = "80"
 
-EFFECT_ONLY = {"Mix", "Mask Mode"}
+# "Loop Opacity" is the effect's name for the source's "Opacity" (same id):
+# Arena adds an Opacity of its own to every effect, and controls are keyed by
+# name. Listed here so the effect's copy is swept too, not skipped.
+EFFECT_ONLY = {"Mix", "Mask Mode", "Loop Opacity"}
 SOURCE_ONLY = set()
 
 # What else has to be true for a parameter to be able to do anything.

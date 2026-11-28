@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 project(Escapement
-    VERSION 0.1.8
+    VERSION 0.1.9
     LANGUAGES CXX
 )
 
@@ -85,12 +85,21 @@ add_library(escapement_core OBJECT
     source/Shaders.cpp
     source/Escapement.h
     source/Escapement.cpp
+    source/ArenaPresets.h
+    source/ArenaPresets.cpp
 )
 
 target_include_directories(escapement_core PUBLIC source)
 target_link_libraries(escapement_core PUBLIC ffgl::sdk)
 target_compile_definitions(escapement_core PUBLIC ESCAPEMENT_VERSION="${PROJECT_VERSION}")
 set_target_properties(escapement_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Arena-native presets (presets/arena/**.xml, built by arena_presets.py),
+# written into Resolume's preset folder on first load under a ledger keyed by
+# ES01. See source/ArenaPresets.h.
+# Anywhere but Resolume it writes nothing.
+include(cmake/ArenaPresets.cmake)
+arena_presets_embed(escapement_core "${CMAKE_CURRENT_SOURCE_DIR}/presets/arena" ES01)
 
 # On Windows/Linux the SDK headers we include pull in <GL/glew.h>. The SDK links
 # GLEW privately, so consumers need it too -- for the include path, and for the

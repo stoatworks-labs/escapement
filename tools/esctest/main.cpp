@@ -20,6 +20,10 @@
         --rate            the rig's clock is independent of the frame rate
         --stability       loop gain predicts whether the picture survives
         --guard           a hostile rig cannot put NaN in the frame store
+        --alpha           the source's output is straight alpha
+        --glstate         the host's GL state comes back, its FBO stays out
+        --repeat N        (with --out) draw each host instant N times, on the
+                          plugin's own clock instead of pinned fields
 
     ## Why --fields exists, and why a feedback plugin needs it
 
@@ -595,25 +599,65 @@ void testTaps()
 /// FFGL truncates every parameter name at 16 characters and the SDK says
 /// nothing, so a control called "Loop Persistence" ships as "Loop Persistenc".
 /// Six plugins in this fleet shipped one before anybody noticed.
-void testNames( EscapementPlugin& plugin )
+///
+/// And a name used twice is as broken as one cut short: Arena keys a control
+/// by its name -- REST, Companion, OSC by name, a saved preset -- so only one
+/// of the two can be reached. Arena also adds an "Opacity" of its own to every
+/// EFFECT, so an effect declaring one collides with the host even though its
+/// own list is clean; up to 0.1.8 the effect build did, and Arena's REST
+/// listing showed 47 of its 48 controls. Vectrix had the same bug with two
+/// Ratios. Both builds are checked, since the effect is the one that can hit
+/// the host's name and the harness otherwise looks at the source only.
+///
+/// No GL: names are declared in the constructor.
+void testNames()
 {
 	printf( "\n== names\n" );
 
-	bool allFit = true;
-	for( unsigned int i = 0; i < plugin.GetNumParams(); ++i )
+	for( const bool effect : { false, true } )
 	{
-		const char* name = plugin.GetParamName( i );
-		if( name == nullptr )
-			continue;
+		EscapementPlugin plugin( effect );
+		const char* which = effect ? "effect" : "source";
 
-		if( std::strlen( name ) > 16 )
+		bool allFit = true;
+		bool unique = true;
+		bool clearOfHost = true;
+		std::map< std::string, unsigned int > seen;
+
+		for( unsigned int i = 0; i < plugin.GetNumParams(); ++i )
 		{
-			printf( "        '%s' is %zu characters\n", name, std::strlen( name ) );
-			allFit = false;
-		}
-	}
+			const char* name = plugin.GetParamName( i );
+			if( name == nullptr )
+				continue;
 
-	check( allFit, "no parameter name exceeds FFGL's 16 characters" );
+			if( std::strlen( name ) > 16 )
+			{
+				printf( "        %s: '%s' is %zu characters\n", which, name, std::strlen( name ) );
+				allFit = false;
+			}
+
+			const auto first = seen.emplace( name, i );
+			if( !first.second )
+			{
+				printf( "        %s: '%s' is declared at %u and %u\n", which, name, first.first->second, i );
+				unique = false;
+			}
+
+			if( effect && std::strcmp( name, "Opacity" ) == 0 )
+			{
+				printf( "        effect: '%s' at %u is Arena's own name for every effect's dry/wet\n", name, i );
+				clearOfHost = false;
+			}
+		}
+
+		char label[ 200 ];
+		snprintf( label, sizeof( label ), "%s: no parameter name exceeds FFGL's 16 characters", which );
+		check( allFit, label );
+		snprintf( label, sizeof( label ), "%s: no name declared twice", which );
+		check( unique, label );
+		if( effect )
+			check( clearOfHost, "effect: no control called \"Opacity\" (Arena adds its own to every effect)" );
+	}
 }
 
 /// The rig keeps its own clock.
@@ -1088,6 +1132,459 @@ void testLiveness( const Target& target, int settle, int window, int stride )
 	}
 }
 
+/**
+    The source's alpha goes out straight.
+
+    Resolume reads a SOURCE's output as straight colour and an effect's as
+    premultiplied -- measured in Arena 7.29, where a source writing 0.5-alpha
+    white premultiplied reached the composition at 64/255, not 128. Up to 0.1.8
+    the source build wrote `vec4( c * a, a )`, so Opacity and the Globe's limb
+    applied their alpha twice: a half-opacity layer came out at a quarter, and
+    the ball had a dark ring round it.
+
+    Two frames, because the two things that make alpha are different code:
+    Opacity is a uniform over the whole frame, the limb is a per-pixel coverage.
+    Both are asserted on what was drawn, not on the shader text.
+*/
+/// As run(), but the target is cleared before EVERY Render rather than once.
+///
+/// What the alpha check measures is what one frame wrote. run() clears only at
+/// the start, and up to 0.1.8 the display pass blended onto the FBO, so fifteen
+/// half-opacity frames piled up into an opaque one (alpha 255, colour a smear
+/// of the last few frames) and hid the premultiplication entirely. Whether the
+/// FBO's old contents leak into the frame is --glstate's question, not this one.
+void runCleared( EscapementPlugin& plugin, const Target& target, int fields, int perFrame )
+{
+	int done = 0;
+	while( done < fields )
+	{
+		glBindFramebuffer( GL_FRAMEBUFFER, target.fbo );
+		glViewport( 0, 0, target.width, target.height );
+		glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+		glClear( GL_COLOR_BUFFER_BIT );
+
+		const int chunk = std::min( perFrame, fields - done );
+		plugin.PinFieldsForTest( chunk );
+		plugin.Render( target.width, target.height, 0, 1.0f, 1.0f, target.fbo );
+		done += chunk;
+	}
+
+	glFinish();
+}
+
+void testAlpha( const Target& target )
+{
+	printf( "\n== alpha (the source goes out straight)\n" );
+
+	// Opacity 0.5 against Opacity 1, the same rig and the same fields. Opacity
+	// is applied only in the display pass, so the store is identical in both
+	// and straight output must leave every colour byte where it was.
+	std::vector< unsigned char > frames[ 2 ];
+	const float opacities[ 2 ] = { 1.0f, 0.5f };
+
+	for( int i = 0; i < 2; ++i )
+	{
+		EscapementPlugin plugin( false );
+		if( !prepare( plugin, target.width, target.height ) )
+			return;
+
+		char setting[ 64 ];
+		snprintf( setting, sizeof( setting ), "Opacity=%g", opacities[ i ] );
+		applySetting( plugin, setting );
+
+		runCleared( plugin, target, 120, 8 );
+		frames[ i ] = readBytes( target );
+		plugin.DeInitGL();
+	}
+
+	double colourFull = 0.0, colourHalf = 0.0, alphaHalf = 0.0;
+	int worst           = 0;
+	const size_t pixels = frames[ 0 ].size() / 4;
+	for( size_t i = 0; i < pixels; ++i )
+	{
+		for( int ch = 0; ch < 3; ++ch )
+		{
+			colourFull += frames[ 0 ][ i * 4 + ch ];
+			colourHalf += frames[ 1 ][ i * 4 + ch ];
+			worst = std::max( worst, std::abs( int( frames[ 1 ][ i * 4 + ch ] ) - int( frames[ 0 ][ i * 4 + ch ] ) ) );
+		}
+		alphaHalf += frames[ 1 ][ i * 4 + 3 ];
+	}
+
+	const double colourRatio = colourFull > 0.0 ? colourHalf / colourFull : 0.0;
+	alphaHalf /= double( pixels );
+
+	char label[ 200 ];
+	snprintf( label, sizeof( label ), "Opacity 0.5 leaves the colour alone (x%.3f of Opacity 1, worst byte off by %d)",
+	          colourRatio, worst );
+	check( colourFull > 0.0 && worst <= 1, label );
+	snprintf( label, sizeof( label ), "Opacity 0.5 goes out as alpha 0.5 (mean %.1f/255)", alphaHalf );
+	check( std::fabs( alphaHalf - 127.5 ) <= 1.0, label );
+
+	// The Globe's limb, on a ball of ONE colour.
+	//
+	// A fractal on the ball would make the edge's colour differ from the
+	// inside's for reasons that have nothing to do with alpha, so the loop is
+	// turned into a flat field: no gain round it, nothing injected, no grain,
+	// no vignette, and a pedestal to light it. Light 0 takes the shading off.
+	// What is left is a uniform disc whose only variation is the antialiased
+	// coverage at its rim -- and straight output must not let that coverage
+	// reach the colour.
+	{
+		EscapementPlugin plugin( false );
+		if( !prepare( plugin, target.width, target.height ) )
+			return;
+
+		for( const char* s : { "Rig=9", "Gain=0", "Decay=0", "Inject=0", "Inject Level=0", "Noise=0",
+		                       "Vignette=0", "Pedestal=0.8", "Light=0", "Drift=0" } )
+			applySetting( plugin, s );
+
+		runCleared( plugin, target, 16, 8 );
+		const std::vector< unsigned char > image = readBytes( target );
+		plugin.DeInitGL();
+
+		double inside[ 3 ] = {}, edge[ 3 ] = {}, edgeAlpha = 0.0;
+		int insideCount = 0, edgeCount = 0;
+		for( size_t i = 0; i < image.size() / 4; ++i )
+		{
+			const int a = image[ i * 4 + 3 ];
+			if( a == 255 )
+			{
+				for( int ch = 0; ch < 3; ++ch )
+					inside[ ch ] += image[ i * 4 + ch ];
+				++insideCount;
+			}
+			else if( a > 8 && a < 247 )
+			{
+				for( int ch = 0; ch < 3; ++ch )
+					edge[ ch ] += image[ i * 4 + ch ];
+				edgeAlpha += a / 255.0;
+				++edgeCount;
+			}
+		}
+
+		double ratio = 0.0;
+		if( insideCount > 0 && edgeCount > 0 )
+		{
+			const double in = ( inside[ 0 ] + inside[ 1 ] + inside[ 2 ] ) / insideCount;
+			const double ed = ( edge[ 0 ] + edge[ 1 ] + edge[ 2 ] ) / edgeCount;
+			ratio           = in > 0.0 ? ed / in : 0.0;
+			edgeAlpha /= edgeCount;
+		}
+
+		snprintf( label, sizeof( label ),
+		          "the Globe's limb keeps the ball's colour (x%.3f of the inside, %d px at mean alpha %.2f)",
+		          ratio, edgeCount, edgeAlpha );
+		check( edgeCount >= 100 && std::fabs( ratio - 1.0 ) < 0.02, label );
+	}
+}
+
+//---------------------------------------------------------------------------
+// The host's GL state.
+//---------------------------------------------------------------------------
+
+/// Everything Render can reach in the context, read back by the HARNESS. Not
+/// the plugin's own HostState: a test that asked the guard what it saved would
+/// only prove the guard agrees with itself.
+struct GLSnapshot
+{
+	GLint blend = 0;
+	GLint equationRGB = 0, equationAlpha = 0;
+	GLint srcRGB = 0, dstRGB = 0, srcAlpha = 0, dstAlpha = 0;
+	GLint activeUnit = 0;
+	GLint units[ 4 ] = {};
+	GLint program = 0, vertexArray = 0;
+	GLint drawFBO = 0, readFBO = 0;
+	GLint viewport[ 4 ] = {};
+	GLfloat clear[ 4 ] = {};
+};
+
+GLSnapshot snapshotGL()
+{
+	GLSnapshot s;
+	s.blend = glIsEnabled( GL_BLEND );
+	glGetIntegerv( GL_BLEND_EQUATION_RGB, &s.equationRGB );
+	glGetIntegerv( GL_BLEND_EQUATION_ALPHA, &s.equationAlpha );
+	glGetIntegerv( GL_BLEND_SRC_RGB, &s.srcRGB );
+	glGetIntegerv( GL_BLEND_DST_RGB, &s.dstRGB );
+	glGetIntegerv( GL_BLEND_SRC_ALPHA, &s.srcAlpha );
+	glGetIntegerv( GL_BLEND_DST_ALPHA, &s.dstAlpha );
+
+	glGetIntegerv( GL_ACTIVE_TEXTURE, &s.activeUnit );
+	for( int i = 0; i < 4; ++i )
+	{
+		glActiveTexture( GL_TEXTURE0 + i );
+		glGetIntegerv( GL_TEXTURE_BINDING_2D, &s.units[ i ] );
+	}
+	glActiveTexture( static_cast< GLenum >( s.activeUnit ) );
+
+	glGetIntegerv( GL_CURRENT_PROGRAM, &s.program );
+	glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &s.vertexArray );
+	glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &s.drawFBO );
+	glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &s.readFBO );
+	glGetIntegerv( GL_VIEWPORT, s.viewport );
+	glGetFloatv( GL_COLOR_CLEAR_VALUE, s.clear );
+	return s;
+}
+
+/// The names of whatever differs, so a failure says what leaked.
+void noteDifferences( const GLSnapshot& a, const GLSnapshot& b, std::string& leaked )
+{
+	auto note = [ &leaked ]( bool differs, const char* name ) {
+		if( differs && leaked.find( name ) == std::string::npos )
+			leaked += leaked.empty() ? name : std::string( ", " ) + name;
+	};
+
+	note( a.blend != b.blend, "blend enable" );
+	note( a.equationRGB != b.equationRGB || a.equationAlpha != b.equationAlpha, "blend equation" );
+	note( a.srcRGB != b.srcRGB || a.dstRGB != b.dstRGB || a.srcAlpha != b.srcAlpha || a.dstAlpha != b.dstAlpha,
+	      "blend func" );
+	note( a.activeUnit != b.activeUnit, "active unit" );
+	for( int i = 0; i < 4; ++i )
+	{
+		static const char* const names[ 4 ] = { "unit 0", "unit 1", "unit 2", "unit 3" };
+		note( a.units[ i ] != b.units[ i ], names[ i ] );
+	}
+	note( a.program != b.program, "program" );
+	note( a.vertexArray != b.vertexArray, "vertex array" );
+	note( a.drawFBO != b.drawFBO || a.readFBO != b.readFBO, "framebuffer" );
+	note( std::memcmp( a.viewport, b.viewport, sizeof( a.viewport ) ) != 0, "viewport" );
+	note( std::memcmp( a.clear, b.clear, sizeof( a.clear ) ) != 0, "clear colour" );
+}
+
+/// What a host might have set before calling the plugin.
+struct HostSetup
+{
+	const char* name = "";
+	bool busy        = false;///< false: the FFGL default state; true: a host with state of its own
+};
+
+/// Host textures to leave bound on units 0..3, and a vertex array, for the
+/// busy host. Made once and kept: their names are what is compared.
+struct HostObjects
+{
+	GLuint textures[ 4 ] = {};
+	GLuint vertexArray   = 0;
+};
+
+HostObjects makeHostObjects()
+{
+	HostObjects objects;
+	glGenTextures( 4, objects.textures );
+	for( GLuint texture : objects.textures )
+	{
+		glBindTexture( GL_TEXTURE_2D, texture );
+		glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr );
+	}
+	glBindTexture( GL_TEXTURE_2D, 0 );
+	glGenVertexArrays( 1, &objects.vertexArray );
+	return objects;
+}
+
+/// Back to the FFGL default state, between runs.
+void resetHost()
+{
+	glDisable( GL_BLEND );
+	glBlendEquation( GL_FUNC_ADD );
+	glBlendFunc( GL_ONE, GL_ZERO );
+	for( int i = 3; i >= 0; --i )
+	{
+		glActiveTexture( GL_TEXTURE0 + i );
+		glBindTexture( GL_TEXTURE_2D, 0 );
+	}
+	glUseProgram( 0 );
+	glBindVertexArray( 0 );
+	glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+}
+
+void applyHost( const HostSetup& host, const HostObjects& objects )
+{
+	resetHost();
+	if( !host.busy )
+		return;
+
+	// Blending ON, with a function and equation of the host's own. RGB is
+	// ADDITIVE on purpose: under ONE / ONE a plugin that merely stopped
+	// overriding the blend, without switching it off, would let the FBO's old
+	// contents through even an opaque frame -- the half-fix this has to catch.
+	glEnable( GL_BLEND );
+	glBlendEquationSeparate( GL_FUNC_ADD, GL_MAX );
+	glBlendFuncSeparate( GL_ONE, GL_ONE, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
+
+	// Its own textures on every unit the plugin uses and one it does not, left
+	// active on that one.
+	for( int i = 0; i < 4; ++i )
+	{
+		glActiveTexture( GL_TEXTURE0 + i );
+		glBindTexture( GL_TEXTURE_2D, objects.textures[ i ] );
+	}
+	glActiveTexture( GL_TEXTURE3 );
+
+	glBindVertexArray( objects.vertexArray );
+}
+
+struct HostRun
+{
+	std::vector< unsigned char > image;
+	std::string leaked;///< Names of the state that differed after any frame.
+};
+
+/// One instance, drawn the way a host draws it: the host's state set, its FBO
+/// filled with `fill` before each frame, Render called, the state read back.
+///
+/// The state is compared after EVERY frame, not just the last. The first frame
+/// is a resize -- the store allocates and clears -- and what that leaks would
+/// otherwise be painted over by the host's next frame of setup.
+HostRun drawAsHost( bool effect, const std::vector< std::string >& settings, const HostSetup& host,
+                    const HostObjects& objects, const float fill[ 4 ], const Target& target, GLuint clip )
+{
+	HostRun result;
+
+	EscapementPlugin plugin( effect );
+	if( !prepare( plugin, target.width, target.height ) )
+		return result;
+	for( const std::string& s : settings )
+		applySetting( plugin, s );
+
+	applyHost( host, objects );
+	glClearColor( fill[ 0 ], fill[ 1 ], fill[ 2 ], fill[ 3 ] );
+	glBindFramebuffer( GL_FRAMEBUFFER, target.fbo );
+	glViewport( 0, 0, target.width, target.height );
+
+	const GLSnapshot before = snapshotGL();
+
+	for( int frame = 0; frame < 3; ++frame )
+	{
+		// The host's own fill, setting its own clear colour first as a host
+		// does. A clear colour the plugin leaked is still caught -- the state
+		// is read straight after Render, before this line runs again -- but it
+		// must not be left to fill the FBO: 0.1.8 leaked an opaque black on
+		// the resize frame, which then filled the reference and the green host
+		// alike and hid everything showing through.
+		glClearColor( fill[ 0 ], fill[ 1 ], fill[ 2 ], fill[ 3 ] );
+		glClear( GL_COLOR_BUFFER_BIT );
+
+		plugin.PinFieldsForTest( 8 );
+		plugin.Render( target.width, target.height, clip, 1.0f, 1.0f, target.fbo );
+
+		noteDifferences( before, snapshotGL(), result.leaked );
+	}
+
+	glFinish();
+	result.image = readBytes( target );
+
+	resetHost();
+	plugin.DeInitGL();
+	return result;
+}
+
+/**
+    The host's GL state comes back as it went in, and the host's FBO does not
+    show through the frame.
+
+    Up to 0.1.8 the display pass ended with blending switched ON,
+    ONE / ONE_MINUS_SRC_ALPHA, whatever the host had; left the clip or the
+    iterator bank bound on units 1 and 2 and the vertex array unbound; and, on a
+    resize, set a clear colour of its own. And because that pass blended onto
+    the host's FBO rather than writing it, wherever the frame was not opaque
+    the FBO's old contents came through.
+
+    Two hosts: the FFGL default state, and a busy one with blending on, a
+    function and equation of its own, its own textures bound and its own vertex
+    array. Three frames: a rig that uses the iterator bank (texture unit 1 in
+    the loop), the Globe (transparent round the ball), and the effect (the clip
+    on units 1 and 2). Every picture is drawn over a host FBO pre-filled with
+    green and compared with the same frame drawn over a cleared one by the
+    default host -- byte for byte, since nothing should be blending at all.
+*/
+void testHostState( const Target& target )
+{
+	printf( "\n== host state (GL state comes back; the host's FBO stays out of the frame)\n" );
+
+	struct Frame
+	{
+		const char* name;
+		bool effect;
+		std::vector< std::string > settings;
+	};
+	const Frame frames[] = {
+		{ "Julia Drift", false, { "Preset=8" } },
+		{ "Globe", false, { "Preset=10" } },
+		{ "the effect", true, {} },
+	};
+	const HostSetup hosts[] = { { "default", false }, { "busy", true } };
+
+	const float cleared[ 4 ] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	const float green[ 4 ]   = { 0.0f, 0.8f, 0.0f, 1.0f };
+
+	const HostObjects objects = makeHostObjects();
+	const GLuint clip         = makeTestClip( target.width, target.height );
+
+	for( const Frame& frame : frames )
+	{
+		const GLuint input = frame.effect ? clip : 0;
+		const HostRun reference = drawAsHost( frame.effect, frame.settings, hosts[ 0 ], objects, cleared, target, input );
+
+		for( const HostSetup& host : hosts )
+		{
+			const HostRun run = drawAsHost( frame.effect, frame.settings, host, objects, green, target, input );
+
+			char label[ 300 ];
+			if( run.leaked.empty() )
+				snprintf( label, sizeof( label ), "%-12s %-7s host gets its GL state back", frame.name, host.name );
+			else
+				snprintf( label, sizeof( label ), "%-12s %-7s host gets its GL state back (changed: %s)", frame.name,
+				          host.name, run.leaked.c_str() );
+			check( run.leaked.empty(), label );
+
+			size_t differ = 0;
+			for( size_t i = 0; i + 3 < run.image.size() && run.image.size() == reference.image.size(); i += 4 )
+				if( std::memcmp( &run.image[ i ], &reference.image[ i ], 4 ) != 0 )
+					++differ;
+
+			const double share = 100.0 * double( differ ) / double( std::max< size_t >( 1, run.image.size() / 4 ) );
+			snprintf( label, sizeof( label ), "%-12s %-7s host's pre-filled FBO stays out (%.2f%% of pixels differ)",
+			          frame.name, host.name, share );
+			check( !run.image.empty() && run.image.size() == reference.image.size() && differ == 0, label );
+		}
+	}
+
+	glDeleteTextures( 1, &clip );
+	glDeleteTextures( 4, objects.textures );
+	glDeleteVertexArrays( 1, &objects.vertexArray );
+}
+
+/// Deliver `frames` instants of host time at `fps`, each drawn `repeat` times,
+/// on the plugin's OWN clock rather than pinned fields. Returns the fields run.
+///
+/// A host can draw one instant more than once -- Resolume does it for the
+/// preview, the output and a thumbnail -- and the rig advances by ELAPSED time,
+/// so a repeat has zero seconds behind it and must run zero fields. Pinned
+/// fields would hide exactly that, which is why this path exists.
+int runClocked( EscapementPlugin& plugin, const Target& target, int frames, double fps, int repeat, GLuint input )
+{
+	plugin.PinFieldsForTest( -1 );
+
+	int total = 0;
+	for( int frame = 0; frame < frames; ++frame )
+	{
+		plugin.SetTime( double( frame ) / fps );
+
+		for( int r = 0; r < repeat; ++r )
+		{
+			glBindFramebuffer( GL_FRAMEBUFFER, target.fbo );
+			glViewport( 0, 0, target.width, target.height );
+			glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+			glClear( GL_COLOR_BUFFER_BIT );
+			plugin.Render( target.width, target.height, input, 1.0f, 1.0f, target.fbo );
+			total += plugin.LastFieldsForTest();
+		}
+	}
+
+	glFinish();
+	return total;
+}
+
 struct Cue
 {
 	double from = 0.0;
@@ -1311,6 +1808,10 @@ void usage()
 	        "  --rate            the rig's clock is frame-rate independent\n"
 	        "  --stability       loop gain predicts the picture\n"
 	        "  --guard           a hostile rig leaves no NaN\n"
+	        "  --alpha           the source's output is straight alpha\n"
+	        "  --glstate         the host's GL state comes back, its FBO stays out\n"
+	        "  --repeat N        with --out: each host instant drawn N times, on the\n"
+	        "                    plugin's clock (--fields/60 s at --fps) not pinned fields\n"
 	        "  --liveness        the rigs are still moving once settled\n"
 	        "  --reaction        chroma gain above unity is what keeps a rig alive\n"
 	        "  --scale           the same preset is the same rig at every raster\n"
@@ -1350,6 +1851,9 @@ int main( int argc, char** argv )
 	bool doCav   = false;
 	bool doMotion = false;
 	bool doScale  = false;
+	bool doAlpha  = false;
+	bool doState  = false;
+	int repeat    = 0;// 0: pinned fields, as ever. N: the host clock, each instant drawn N times.
 
 	for( int i = 1; i < argc; ++i )
 	{
@@ -1410,8 +1914,14 @@ int main( int argc, char** argv )
 			doScale = true;
 		else if( arg == "--motion" )
 			doMotion = true;
+		else if( arg == "--alpha" )
+			doAlpha = true;
+		else if( arg == "--glstate" )
+			doState = true;
+		else if( arg == "--repeat" && hasNext )
+			repeat = std::max( 1, std::stoi( argv[ ++i ] ) );
 		else if( arg == "--all" )
-			doNames = doTaps = doHosts = doRate = doStab = doGuard = doPre = doLive = doCav = doScale = true;
+			doNames = doTaps = doHosts = doRate = doStab = doGuard = doPre = doLive = doCav = doScale = doAlpha = doState = true;
 		else
 		{
 			usage();
@@ -1434,12 +1944,16 @@ int main( int argc, char** argv )
 	if( doHosts )
 		fails += testHosts();
 
+	// Names are declared in the constructor, so no GL here either.
+	if( doNames )
+		testNames();
+
 	// Both checks above are pure parameter bookkeeping. If nothing that needs a
 	// picture was asked for, return before a context is created -- that is what
 	// lets CI run them on a runner with no GPU, which is where this repo's
 	// checks have never been able to go.
-	const bool needsGL = doList || doNames || doRate || doStab || doGuard || doPre
-	                     || doLive || doCav || doScale || doMotion
+	const bool needsGL = doList || doRate || doStab || doGuard || doPre
+	                     || doLive || doCav || doScale || doMotion || doAlpha || doState
 	                     || !outPath.empty() || !contactPath.empty() || !sequenceDir.empty();
 	if( !needsGL )
 	{
@@ -1499,7 +2013,7 @@ int main( int argc, char** argv )
 		return 0;
 	}
 
-	if( doNames || doList || !outPath.empty() )
+	if( doList || !outPath.empty() )
 	{
 		EscapementPlugin plugin( effect );
 		if( !prepare( plugin, width, height ) )
@@ -1516,9 +2030,6 @@ int main( int argc, char** argv )
 			}
 		}
 
-		if( doNames )
-			testNames( plugin );
-
 		if( !outPath.empty() )
 		{
 			const std::map< std::string, unsigned int > byName = parameterIndex( plugin );
@@ -1534,7 +2045,16 @@ int main( int argc, char** argv )
 					return 1;
 
 			GLuint clip = effect ? makeTestClip( width, height ) : 0;
-			run( plugin, target, fields, 8, clip );
+
+			// --repeat hands the clock to the plugin: --fields / 60 seconds of
+			// host time at --fps, every instant drawn `repeat` times. Once and
+			// three times must come out byte for byte the same -- tools/verify.sh
+			// compares them.
+			int ran = fields;
+			if( repeat > 0 )
+				ran = runClocked( plugin, target, std::max( 1, int( fields / 60.0 * fps + 0.5 ) ), fps, repeat, clip );
+			else
+				run( plugin, target, fields, 8, clip );
 
 			const std::vector< unsigned char > image = flipRows( readBytes( target ), width, height );
 			if( !writePng( outPath, width, height, image ) )
@@ -1545,7 +2065,7 @@ int main( int argc, char** argv )
 
 			const Stats stats = measure( image );
 			printf( "wrote %s (%dx%d, %d fields, mean %.4f, lit %.3f, peak %.3f)\n",
-			        outPath.c_str(), width, height, fields, stats.mean, stats.lit, stats.peak );
+			        outPath.c_str(), width, height, ran, stats.mean, stats.lit, stats.peak );
 
 			if( clip != 0 )
 				glDeleteTextures( 1, &clip );
@@ -1618,6 +2138,10 @@ int main( int argc, char** argv )
 		testReaction( target );
 	if( doScale )
 		testScale( target );
+	if( doAlpha )
+		testAlpha( target );
+	if( doState )
+		testHostState( target );
 
 	releaseTarget( target );
 	CGLDestroyContext( context );
