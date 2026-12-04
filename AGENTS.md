@@ -54,6 +54,7 @@ domain: **if you are tempted to draw the thing, the rig is wrong somewhere.**
 
 ```
 per rendered frame:
+  0 HostState              save the host's GL state; blending off for every pass
   1 UpdateClock()          host ms/s auto-detect, then delta seconds
   2 CurrentLoop()          0..1 params -> engineering units
   3 store.Ensure(w,h)      allocate; a RESIZE clears, a knob never does
@@ -64,6 +65,9 @@ per rendered frame:
       [if needed] iterator bank pass
       loop pass              (store -> store, ping-pong, mips)
   7 display pass           palette, bloom, rescan, composite with the clip
+                           (written, not blended; the source straight, the
+                           effect premultiplied)
+  8 ~HostState             the host's state put back as it was found
 ```
 
 ### Directories
@@ -282,14 +286,99 @@ black frame and a saturated one, and "is anything lit" cannot see the second at
 all. The check now measures the standard deviation of luma, and excludes dark,
 flat and blown-out by name.
 
+### Resolume reads a source's output straight, and an effect's premultiplied
+
+Measured in Arena 7.29: a source writing 0.5-alpha white premultiplied reached
+the composition at 64/255, not 128. So a source's alpha has to go out BESIDE the
+colour, not multiplied into it. Up to 0.1.8 the source build wrote
+`vec4( c * a, a )`, the same as the effect, and applied every alpha twice: at
+Opacity 0.5 a layer came out at a quarter, and the Globe's antialiased limb was
+a dark ring round the ball.
+
+The source's display pass is now compiled with `ESCAPEMENT_STRAIGHT_ALPHA` and
+writes `vec4( c, a )`. `c` is the signal before any coverage was applied, so it
+already is the straight colour; dividing `c * a` back by `a` would only lose
+bits at small alpha and leave 0 / 0 outside the ball. The effect still writes
+premultiplied, which is what Resolume reads from an effect, and so does the
+browser demo, whose canvas wants premultiplied. `verify.sh` compiles the
+straight build through glslc as its own variant.
+
+`esctest --alpha` checks what was drawn, not the shader text, on two frames,
+because the two sources of alpha are different code: Opacity 0.5 against
+Opacity 1 must leave every colour byte where it was (worst one level) with
+alpha at 0.5, and a one-colour Globe's rim must keep the inside's colour. Each
+frame is cleared before every `Render`, because a display pass that blends onto
+the FBO piles fifteen half-opacity frames into an opaque one and hides the
+premultiplication entirely.
+
+### The host's GL state belongs to the host
+
+A plugin shares Resolume's context, and anything it leaves changed is changed
+for whatever Resolume, or the next plugin, draws next. Up to 0.1.8 `Render` left
+blending switched ON at ONE / ONE_MINUS_SRC_ALPHA whatever the host had, the clip
+or the iterator bank bound on units 1 and 2, the active unit forced to 0 and,
+on a resize, a clear colour of its own. And because the display pass blended
+onto the host's FBO, wherever Escapement's frame was not opaque, whatever was
+already in Resolume's frame showed through.
+
+`HostState` (Escapement.cpp) is read once on the way into `Render` and put back
+on the way out: blend enable, the active texture unit and the bindings on units
+0–2 (and on the host's active unit, if it is a fourth), the program, the vertex
+array, the draw and read framebuffers, the viewport and the clear colour. It
+switches blending off for every pass, the display pass included, since that
+pass writes the whole frame. Blend function and equation are not saved because
+nothing touches them any more. One burst of queries per frame, so a threaded
+driver pays its sync once.
+
+`esctest --glstate` reads the state back itself rather than asking the guard
+(a test that asked `HostState` what it saved would only prove it agrees with
+itself), after EVERY frame, for a host in the FFGL default state and for a busy
+one with blending on at ONE / ONE (so a plugin that merely stopped overriding
+the blend, without switching it off, still lets the FBO through an opaque
+frame), its own textures on units 0–3 and a vertex array bound. If Render ever
+binds a new unit or touches new state, it goes in `HostState`.
+
+### Arena finds a control by its name
+
+Arena's REST API, Companion, OSC by name and a saved preset all address a
+control by its NAME, and Arena adds an `Opacity` of its own to every effect. Up
+to 0.1.8 Escapement+ declared an `Opacity` too, so the two collided and only one
+could be reached: Arena's REST listing showed 47 of the effect's 48 controls.
+Vectrix had the same bug with two Ratios.
+
+The effect's control is now `Loop Opacity` (same id, same order). What it does
+in the effect is set how strongly the loop's picture lands on the clip, laid
+over it or as Mask Mode's key. The source keeps `Opacity`: a source gets no
+Opacity from Arena, and renaming a released control resets it in every saved
+composition. A saved Escapement+ composition's old Opacity does exactly that and
+comes back at 1.0.
+
+`esctest --names` now builds both plugins and refuses, in each, a name over 16
+characters or declared twice, and in the effect a control called `Opacity`.
+`tools/sweep.py` sweeps `Loop Opacity` as an effect-only control.
+
+### A repeated instant is checked, not guarded
+
+Resolume draws each instant more than once (its preview, its output, a
+thumbnail) with `SetTime` unchanged between. Most of the fleet needed a guard
+for that, because they step something per CALL. Escapement doesn't: the rig
+advances by ELAPSED host time, so a repeat has nothing behind it and runs no
+fields. Measured, not assumed: `esctest --repeat N` hands the clock to the
+plugin and draws every instant N times, and `verify.sh`'s repeat-safe step
+requires `--repeat 1` and `--repeat 3` to be the same PNG to the byte for the
+defaults, a rig with the iterator bank, the Globe's spin, and the effect with
+the clip injected. Every other check pins the field count, which would hide a
+regression here; that is why `--repeat` is a separate mode.
+
 ### The SDK's traps, all still live
 
 - `ffglex::FFGLFBO::Release()` tests `depthBufferID` where it meant
   `colorTextureID` and leaks the colour texture. `Store` is raw GL rather than a
   subclass, which costs forty lines and sidesteps it.
 - `ScopedFBOBinding` restores the binding and **not the viewport**. Every pass
-  here sets its own, and the display pass restores the host's by hand from
-  `pGL->HostFBO`.
+  here sets its own, the display pass sets the host's by hand from
+  `pGL->HostFBO`, and `HostState` puts the host's own viewport back on the way
+  out.
 - `SetParamInfo` clamps a default into 0..1 *before* `SetParamRange` can widen
   it, for `FF_TYPE_STANDARD` only.
 - A display-only TEXT parameter **without** a `SetTextParameter` override makes
@@ -307,3 +396,67 @@ FFGL never says what `SetTime` is in. Resolume sends milliseconds; the harness
 sends seconds. `UpdateClock` measures the ratio of host time to `steady_clock`
 over several frames and decides from that — the fleet's shared solution, copied
 here deliberately rather than reinvented.
+
+---
+
+## Resolume's own preset menu
+
+From 0.1.9 both plugins put their presets in Resolume's own preset menu, the
+dropdown at the top of a source's or an effect's panel: the twelve rows of
+`Presets.h`, each also setting the Preset control to its own name, plus **Deep
+Julia** in both and **Clip Kaleidoscope** in Escapement+ only. Thirteen in the
+source, fourteen in the effect.
+
+**How they are made.** Three files, two tools, one direction:
+
+    source/Presets.h  +  presets/arena-extra.json
+            |  tools/arena_presets_table.py
+            v
+    presets/arena.json
+            |  arena_presets.py build .   (stoatworks-backend/resolume-presets)
+            v
+    presets/arena/**.xml   -- committed, compiled in by cmake/ArenaPresets.cmake
+
+`tools/verify.sh` runs `arena_presets_table.py --check` and the kit's
+`build . --check`, so a retune of `Presets.h` that is not carried through fails
+the build. Without the backend checkout the XML half is skipped and says so.
+`source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored from
+the backend: fix them there and re-run its `sync.sh`.
+
+**What it writes and where.** The first instance in an Arena or Avenue process
+writes the XML into `Documents/Resolume <Edition>/Presets/Sources/SW Escapement/`
+and `.../Video Effects/SW Escapement+/` before Resolume reads that tree. It does
+nothing in any other host, never deletes, and never overwrites a file it did
+not write: a ledger outside Resolume's folders (keyed `ES01`) records what it
+wrote, so a preset the user edited keeps the edit, one the user deleted stays
+deleted, and one nobody touched is updated by a release that changes it.
+`STOATWORKS_ARENA_PRESETS=off` stops it.
+
+**Traps in the table.**
+
+- **The kit writes every control it is not told to keep at its default.**
+  `keep` is therefore everything the Preset control does not cover: the clock
+  (Field Rate, Sync, Speed), where the operator has put things (Inject X/Y,
+  Julia X/Y, Escape X/Y, Light), Palette Shift and the output (Mask Mode, Mix,
+  the source's Opacity, Loop Opacity, Arena's own Opacity). Leave one out and
+  every preset resets it.
+- **A `-1` in `Presets.h` is "no opinion"**, and becomes that preset's `leave`
+  list, so the Arena preset leaves the control as the operator had it, exactly
+  as the row does. The tap-set rows leave Iterations, Escape Zoom and Precision;
+  the escape-time rows leave Taps and Seed. An extra in `arena-extra.json` says
+  its own `leave` list.
+- **Choices are written by option NAME**, looked up in `presets/arena-schema.json`
+  (harvested from Arena by the kit), never by position.
+- **An extra that sets a dependent control without its enabler does nothing.**
+  Read the extra's values against what the controls do; Flenser's Hot Lamp set
+  Gate Soft with the gate off.
+- **The installer never removes a preset dropped from the bundle.** After a
+  rename, delete the old XML from Resolume's folder by hand before checking, or
+  Arena lists both.
+
+**What the host has checked.** In Arena 7.29 on macOS, `arena_presets.py check`
+(same kit) added each plugin with each preset and read every value back over
+REST: every preset is listed, and each recalls exactly the values
+`presets/arena.json` asks for. That check sets values and reads them back; it
+never looks at the picture. The alpha and GL-state fixes are checked in the
+harness, not in Resolume. On Windows: WINDOWS_PENDING.

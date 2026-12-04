@@ -24,8 +24,9 @@ Read `AGENTS.md` before changing the loop, the taps or the proc amp.
 - The shaders are copied from `source/Shaders.cpp`, not rewritten. Prove it:
   `python3 demo/tools/check_shaders.py`
 - **The preset table is DUPLICATED in `demo/plugin.js`** (`PRESETS`), by hand,
-  in host 0..1 like `Presets.h`. Nothing checks the two agree, and a retune
-  applied to only one ships a demo showing the old look.
+  in host 0..1 like `Presets.h`. `python3 demo/tools/check_presets.py` (in
+  `verify.sh`) compares the two value by value; a retune applied to only one
+  ships a demo showing the old look.
 - The kit under `demo/vendor/` is vendored from
   `stoatworks-backend/resolume-demo/kit/` — fix bugs THERE, not here.
 - Deployed at `https://escapement-demo.stoatworks-labs.com`.
@@ -41,7 +42,32 @@ Read `AGENTS.md` before changing the loop, the taps or the proc amp.
 - Chroma gain above unity is what keeps a rig alive: `./build/esctest --reaction`
 - The same preset is the same rig at every raster: `./build/esctest --scale`
 - How alive is one rig? `./build/esctest --motion --preset 11`
+- The source's output is straight alpha: `./build/esctest --alpha`
+- The host's GL state comes back, its FBO stays out: `./build/esctest --glstate`
+- Each instant drawn N times, on the plugin's own clock:
+  `./build/esctest --out /tmp/f.png --repeat 3` (verify.sh's repeat-safe step
+  compares `--repeat 1` with `--repeat 3` byte for byte, four ways)
+- Names in BOTH builds: `./build/esctest --names` (16 characters, no name used
+  twice, and no effect control called "Opacity")
 - No dead controls: `python3 tools/sweep.py`
+
+## Presets in Resolume's own menu
+- `source/Presets.h` is the source of truth, plus `presets/arena-extra.json`
+  for the Arena-only ones (`"both"`, or a plugin's own name for one build only).
+- Regenerate `presets/arena.json`: `python3 tools/arena_presets_table.py`
+  (`--check` is what verify.sh runs). A `-1` in Presets.h becomes that preset's
+  `"leave"` list, so Resolume's copy leaves the control alone as the Preset
+  control does. `keep` in it is what no preset ever writes.
+- Then write `presets/arena/**.xml`:
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build .`
+  The XML is committed and compiled in (`cmake/ArenaPresets.cmake`, ledger key
+  `ES01`). verify.sh's `build . --check` fails on stale XML, and skips without
+  the backend checkout.
+- `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored:
+  fix them in the backend's `resolume-presets/`, then its `sync.sh`.
+- In the host: `arena_presets.py check` (same kit) adds each plugin with each
+  preset in a running Arena and reads the values back over REST.
+- `STOATWORKS_ARENA_PRESETS=off` stops the plugin writing anything.
 
 ## Notes
 - **The fractals are the loop's attractor, not a formula.** A tap set is an
@@ -100,6 +126,25 @@ Read `AGENTS.md` before changing the loop, the taps or the proc amp.
 - `sample`, `input`, `output`, `filter`, `common`, `active` are GLSL reserved
   words. Shader errors surface only at runtime, in the diagnostics log.
 - FFGL truncates every parameter name at 16 characters. `esctest --names`.
+- **Arena keys a control by its NAME** (REST, Companion, OSC, presets), and
+  adds an "Opacity" of its own to every EFFECT. Escapement+'s own opacity is
+  therefore `Loop Opacity` (same id as the source's `Opacity`); `--names`
+  refuses a duplicate or an effect control called "Opacity". Renaming a
+  released control resets it in every saved composition, which is why the
+  source kept its name.
+- **Resolume reads a SOURCE's output as straight alpha** and an effect's as
+  premultiplied (measured in Arena 7.29). The source build's display pass is
+  compiled with `ESCAPEMENT_STRAIGHT_ALPHA`; the effect and the browser demo
+  stay premultiplied. `--alpha`.
+- **`HostState` (Escapement.cpp) saves and restores the host's GL state** round
+  `Render`: blend enable, the active unit and the bindings on units 0–2, the
+  program, the vertex array, both framebuffers, the viewport and the clear
+  colour. Blending is OFF for every pass, the display pass included. A new
+  texture unit or a piece of state Render touches goes in it. `--glstate`.
+- **A repeated host instant runs no fields**, because the rig advances by
+  ELAPSED host time. Checked rather than fixed: `--repeat 3` against
+  `--repeat 1` is byte-identical. Pinned field counts (every other check) hide
+  this, which is why `--repeat` hands the clock to the plugin.
 - `SetParamInfo` clamps a STANDARD default into 0..1 before `SetParamRange` can
   widen it, so every numeric parameter is 0..1 and mapped in `Controls.cpp`.
 - Override `SetTextParameter` to return FF_SUCCESS for the About block, or no
@@ -132,7 +177,10 @@ Read `AGENTS.md` before changing the loop, the taps or the proc amp.
   Deliberately deferred.
 - **Only one GPU.** Arena 7.27.1 runs both plugins on macOS and Windows and the
   Windows gate passes 15/15, but on Mesa llvmpipe — nothing has run on a
-  discrete NVIDIA or AMD card.
+  discrete NVIDIA or AMD card. v0.1.9 has been loaded in Arena 7.29 on macOS,
+  where every Arena preset is listed and recalls exactly over REST; the alpha
+  and GL-state fixes are checked in the harness. v0.1.9 on Windows:
+  WINDOWS_PENDING.
 - **`Cell Structures` wants an eyes-on judgement.** It was flagged as reading
   like flat wedges; the scale half of that was the texel-measured Focus, now
   fixed and guarded by `--scale`. Nobody has looked at it since.

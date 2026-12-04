@@ -10,7 +10,16 @@ The fractals are what that loop settles into. Nothing in it evaluates a fractal.
 
 *The Mirror Tunnel preset. Every edge in it is the frame's own edge, re-photographed.*
 
-> **This is v0.1.8**, which fixes the source in a host that never sends a resize: it read a
+> **This is v0.1.9.** The source now writes straight alpha, which is how Resolume reads a
+> source: at Opacity below 1 it used to come out too dark (half opacity looked like a quarter),
+> and the Globe had a dark ring round its edge. Both plugins now put back all of Resolume's GL
+> state they touch and draw with blending off, so Escapement can no longer change what Resolume
+> or the next plugin draws, and Resolume's own frame no longer shows through wherever
+> Escapement's isn't opaque. Escapement+'s own Opacity is now **Loop Opacity** (see
+> [Using it as an effect](#using-it-as-an-effect)), and both plugins put their presets in
+> Resolume's own preset menu (see [Presets in Resolume's preset menu](#presets-in-resolumes-preset-menu)).
+>
+> v0.1.8 fixed the source in a host that never sends a resize: it read a
 > viewport it had never stored and drew nothing. Resolume may always send one; the fix holds
 > either way. Since v0.1.4 both plugins report themselves with an `SW ` prefix, so
 > they sit together in Resolume's browser, and the diagnostics log is steered by
@@ -29,6 +38,11 @@ The fractals are what that loop settles into. Nothing in it evaluates a fractal.
 > default), and 47 of them demonstrably move the picture. That check runs on software rendering,
 > so it says nothing about an NVIDIA or AMD driver, and nothing here has run on a discrete GPU
 > yet, only on one Apple Silicon Mac. Try it on a spare layer first.
+>
+> **v0.1.9 has been loaded in Arena 7.29 on macOS.** Every preset in Resolume's own menu is
+> listed there, and applying each one gives exactly the values it should. That check sets values
+> and reads them back, so it says nothing about how the picture looks in Resolume. v0.1.9 on
+> Windows: WINDOWS_PENDING.
 >
 > **Fixed in v0.1.3: choosing a preset now sticks.** In v0.1.2 the dropdown snapped straight
 > back to Custom the moment you picked anything, and the preset never applied. Resolume keeps
@@ -160,6 +174,52 @@ after the clip has moved on. **Mask Mode** and **Mix** decide how the result mee
 
 With Inject on anything else, the effect ignores the clip and renders its own rig over it, which
 is a perfectly reasonable thing to want, and it's what the defaults do.
+
+**Loop Opacity** is how strongly the loop's picture lands on the clip, laid over it or as the
+key Mask Mode makes of it. It's the control the source calls **Opacity**. Up to v0.1.8 the
+effect called it Opacity too, which is also the name of the Opacity Arena adds to every effect,
+and Arena finds a control by its name, so only one of the two could be reached through REST,
+Companion, OSC or a preset. **If you open a composition saved with an earlier Escapement+**, that
+control comes back at its default, 1.0, so set it again. Saved source compositions are
+unaffected.
+
+---
+
+## Presets in Resolume's preset menu
+
+**Preset** holds twelve, the same in both plugins: Mirror Tunnel, Sierpinski, Koch Snowflake,
+Dragon, Barnsley Fern, Kaleidoscope, Seeded Rig, Julia Drift, Mandelbrot Dive, Globe, Cell
+Structures and Galaxy. Each is a working operating point; move any control it covers and the
+dropdown drops back to Custom.
+
+From v0.1.9 Resolume's own preset menu, the dropdown at the top of the source's or the effect's
+panel, has thirteen in SW Escapement and fourteen in SW Escapement+: the twelve factory presets,
+which also set the Preset control so the two agree, plus the ones the control doesn't have.
+
+- **Deep Julia**, in both: Julia Drift with more iterations, a little escape zoom and the
+  Spectrum palette.
+- **Clip Kaleidoscope**, in Escapement+ only: the Kaleidoscope rig with your clip injected into
+  the loop.
+
+There's nothing to install. The first time Arena or Avenue loads each plugin, it writes its own
+into `Documents/Resolume Arena/Presets/Sources/SW Escapement/` or
+`Documents/Resolume Arena/Presets/Video Effects/SW Escapement+/` (Avenue's own folder in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing.
+
+Where a factory preset has no opinion about a control, its copy in Resolume's menu leaves that
+control alone too, exactly as the Preset control does. Every rig but Julia and Mandelbrot
+leaves the escape-time controls (Iterations, Escape Zoom, Precision) where you had them, the
+Julia and Mandelbrot presets leave Taps and Seed, only Kaleidoscope, Clip Kaleidoscope and
+Seeded Rig set Taps, only Seeded Rig sets Seed, and Cell Structures leaves Inject Size.
+Every one of them leaves **Field Rate**,
+**Sync**, **Speed**, **Inject X/Y**, **Julia X/Y**, **Escape X/Y**, **Light**, **Palette Shift**,
+**Mask Mode** and **Mix** alone, and the source's **Opacity**, Escapement+'s **Loop Opacity** and
+Arena's own Opacity too.
+
+Escapement only replaces a preset it wrote and you haven't changed: edit one and yours stays,
+delete one and it stays gone. Delete a plugin's whole folder to get all of its back. Set
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
 
 ---
 

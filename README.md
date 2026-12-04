@@ -3,7 +3,10 @@
 > Both plugins **load and render in Resolume Arena 7.27.1**, on macOS and on Windows, and the
 > Windows gate passes 15/15. That gate runs on Mesa llvmpipe, though, so it says nothing about an
 > NVIDIA or AMD driver: **nothing here has ever run on a discrete GPU**, only on one Apple
-> Silicon Mac. It's never been used on a show. `docs/NOTES.md` has what's still open.
+> Silicon Mac. As of v0.1.9 both have been loaded in Arena 7.29 on macOS, where every preset in
+> Resolume's own menu is listed and recalls exactly the values it should; that check sets values
+> and reads them back rather than looking at the picture. v0.1.9 on Windows: WINDOWS_PENDING.
+> It's never been used on a show. `docs/NOTES.md` has what's still open.
 
 # Escapement
 
@@ -99,6 +102,50 @@ alive rather than a still that spins.
 small set of settings that produce anything at all and a very large set that
 produce a black frame or a white one, and forty sliders over a black frame is no
 way in.
+
+### Presets in Resolume's preset menu
+
+From v0.1.9 Resolume's own preset menu (the dropdown at the top of the source's
+or the effect's panel) has thirteen in SW Escapement and fourteen in
+SW Escapement+. Twelve are the factory presets, which also set the Preset control
+so the two agree. The rest are Arena-only:
+
+- **Deep Julia**, in both: Julia Drift with more iterations, a little escape
+  zoom and the Spectrum palette.
+- **Clip Kaleidoscope**, in Escapement+ only: the Kaleidoscope rig with your clip
+  injected into the loop.
+
+There's nothing to install. The first time Arena or Avenue loads each plugin, it
+writes its own into `Documents/Resolume Arena/Presets/Sources/SW Escapement/` or
+`Documents/Resolume Arena/Presets/Video Effects/SW Escapement+/` (Avenue's own
+folder in Avenue) before Resolume reads that folder. Loaded anywhere but
+Resolume, it writes nothing. Where a factory preset has no opinion about a
+control, its copy in Resolume's menu leaves that control alone too, exactly as
+the Preset control does. All of them leave Field Rate, Sync, Speed, Inject X/Y,
+Julia X/Y, Escape X/Y, Light, Palette Shift, Mask Mode and Mix alone, and the
+source's Opacity, Escapement+'s Loop Opacity and Arena's own Opacity too.
+Escapement only replaces a preset it wrote and you haven't changed: edit one and
+yours stays, delete one and it stays gone. Delete a plugin's folder to get all of
+its back, or set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
+### Fixed in v0.1.9
+
+- **The source's alpha.** Resolume reads a source's output as straight alpha,
+  and Escapement wrote it premultiplied, so at Opacity below 1 it came out too
+  dark (half opacity looked like a quarter) and the Globe had a dark ring round
+  its edge. The source now writes straight alpha. The effect and the browser
+  demo are unchanged.
+- **Resolume's GL state.** Escapement left blending switched on and changed its
+  texture bindings, which could alter what Resolume or the next plugin drew after
+  it, and wherever its frame wasn't opaque, whatever was already in Resolume's
+  frame showed through. It now puts back everything of the host's it touches and
+  draws every pass with blending off.
+- **Escapement+'s Opacity is now Loop Opacity.** It had the same name as the
+  Opacity Arena adds to every effect, and Arena finds a control by its name, so
+  only one of the two could be reached through REST, Companion, OSC or a preset.
+  A composition saved with an earlier Escapement+ brings that control back at
+  its default (1.0), so set it again. The source keeps its Opacity, and saved
+  source compositions are unaffected.
 
 ---
 
