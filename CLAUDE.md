@@ -180,7 +180,7 @@ Read `AGENTS.md` before changing the loop, the taps or the proc amp.
   discrete NVIDIA or AMD card. v0.1.9 has been loaded in Arena 7.29 on macOS,
   where every Arena preset is listed and recalls exactly over REST; the alpha
   and GL-state fixes are checked in the harness. v0.1.9 on Windows:
-  WINDOWS_PENDING.
+  Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins from the CI build, and SW Escapement listed with all 52 controls as declared and drew a picture; Arena on that software renderer then stopped answering its REST API partway through the gate (no crash was recorded; v0.1.8 does the same there), so SW Escapement+ and the presets are proven on macOS only.
 - **`Cell Structures` wants an eyes-on judgement.** It was flagged as reading
   like flat wedges; the scale half of that was the texel-measured Focus, now
   fixed and guarded by `--scale`. Nobody has looked at it since.

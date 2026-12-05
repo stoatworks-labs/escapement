@@ -5,7 +5,7 @@
 > NVIDIA or AMD driver: **nothing here has ever run on a discrete GPU**, only on one Apple
 > Silicon Mac. As of v0.1.9 both have been loaded in Arena 7.29 on macOS, where every preset in
 > Resolume's own menu is listed and recalls exactly the values it should; that check sets values
-> and reads them back rather than looking at the picture. v0.1.9 on Windows: WINDOWS_PENDING.
+> and reads them back rather than looking at the picture. v0.1.9 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins from the CI build, and SW Escapement listed with all 52 controls as declared and drew a picture; Arena on that software renderer then stopped answering its REST API partway through the gate (no crash was recorded; v0.1.8 does the same there), so SW Escapement+ and the presets are proven on macOS only.
 > It's never been used on a show. `docs/NOTES.md` has what's still open.
 
 # Escapement

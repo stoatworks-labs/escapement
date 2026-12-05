@@ -42,7 +42,7 @@ The fractals are what that loop settles into. Nothing in it evaluates a fractal.
 > **v0.1.9 has been loaded in Arena 7.29 on macOS.** Every preset in Resolume's own menu is
 > listed there, and applying each one gives exactly the values it should. That check sets values
 > and reads them back, so it says nothing about how the picture looks in Resolume. v0.1.9 on
-> Windows: WINDOWS_PENDING.
+> Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins from the CI build, and SW Escapement listed with all 52 controls as declared and drew a picture; Arena on that software renderer then stopped answering its REST API partway through the gate (no crash was recorded; v0.1.8 does the same there), so SW Escapement+ and the presets are proven on macOS only.
 >
 > **Fixed in v0.1.3: choosing a preset now sticks.** In v0.1.2 the dropdown snapped straight
 > back to Custom the moment you picked anything, and the preset never applied. Resolume keeps

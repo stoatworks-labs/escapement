@@ -459,4 +459,4 @@ deleted, and one nobody touched is updated by a release that changes it.
 REST: every preset is listed, and each recalls exactly the values
 `presets/arena.json` asks for. That check sets values and reads them back; it
 never looks at the picture. The alpha and GL-state fixes are checked in the
-harness, not in Resolume. On Windows: WINDOWS_PENDING.
+harness, not in Resolume. On Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins from the CI build, and SW Escapement listed with all 52 controls as declared and drew a picture; Arena on that software renderer then stopped answering its REST API partway through the gate (no crash was recorded; v0.1.8 does the same there), so SW Escapement+ and the presets are proven on macOS only.
