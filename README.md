@@ -45,15 +45,15 @@ Two plugins:
 
 ## Download
 
-**[v0.1.8](https://github.com/stoatworks-labs/escapement/releases/tag/v0.1.8)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.9](https://github.com/stoatworks-labs/escapement/releases/tag/v0.1.9)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`escapement-0.1.8-macos-universal.dmg`](https://github.com/stoatworks-labs/escapement/releases/download/v0.1.8/escapement-0.1.8-macos-universal.dmg) | 456 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`escapement-macos-universal.zip`](https://github.com/stoatworks-labs/escapement/releases/latest/download/escapement-macos-universal.zip) | 403 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`escapement-0.1.9-macos-universal.dmg`](https://github.com/stoatworks-labs/escapement/releases/download/v0.1.9/escapement-0.1.9-macos-universal.dmg) | 565 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`escapement-macos-universal.zip`](https://github.com/stoatworks-labs/escapement/releases/latest/download/escapement-macos-universal.zip) | 494 KB |
 
 </details>
 
@@ -62,8 +62,8 @@ Two plugins:
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`escapement-0.1.8-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/escapement/releases/download/v0.1.8/escapement-0.1.8-windows-x86_64-setup.exe) | 229 KB |
-| x64 · .zip archive | [`escapement-windows-x86_64.zip`](https://github.com/stoatworks-labs/escapement/releases/latest/download/escapement-windows-x86_64.zip) | 249 KB |
+| x64 · .exe installer | [`escapement-0.1.9-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/escapement/releases/download/v0.1.9/escapement-0.1.9-windows-x86_64-setup.exe) | 282 KB |
+| x64 · .zip archive | [`escapement-windows-x86_64.zip`](https://github.com/stoatworks-labs/escapement/releases/latest/download/escapement-windows-x86_64.zip) | 309 KB |
 
 </details>
 
